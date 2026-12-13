@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         eUK Market Gap Alert
-// @namespace    lux-mechanos
-// @version      1.1
+// @namespace    lux-angelos
+// @version      1.2
 // @description  Home page only: shows a box under Daily Challenge only when UK prices are well above the global best (Q5 food +10%, Q7 weapons +5%, Q1 houses +5%).
 // @match        https://www.erepublik.com/en
 // @match        https://www.erepublik.com/en/
@@ -63,8 +63,10 @@
     }
 
     // Items where the UK is more than the allowed % above the global best.
+    // Test mode: open erepublik.com/en?gaptest to show the box with all three items regardless of thresholds.
+    const TEST = /[?&]gaptest\b/.test(location.search);
     const gaps = data => (data ? data.items : []).filter(i =>
-        i.global && (i.uk === null || i.uk > i.global * (1 + i.limit)));
+        i.global && (TEST || i.uk === null || i.uk > i.global * (1 + i.limit)));
 
     function findAnchor() {
         const sidebar = document.querySelector('.sidebar');
@@ -91,7 +93,7 @@
 
         box.textContent = '';
         const title = document.createElement('div');
-        title.textContent = '⚠ UK market above global';
+        title.textContent = TEST ? '🧪 TEST – UK vs global prices' : '⚠ UK market above global';
         title.style.cssText = 'font-weight:bold;color:#c2410c;margin-bottom:6px';
         box.appendChild(title);
 
@@ -102,7 +104,7 @@
             row.style.cssText = 'display:block;color:#333;text-decoration:none;margin:3px 0';
             row.textContent = i.uk === null
                 ? `${i.name}: none on sale in UK (global ${i.global.toFixed(2)})`
-                : `${i.name}: ${i.uk.toFixed(2)} vs ${i.global.toFixed(2)} (+${((i.uk / i.global - 1) * 100).toFixed(1)}%)`;
+                : `${i.name}: ${i.uk.toFixed(2)} vs ${i.global.toFixed(2)} (${i.uk >= i.global ? '+' : ''}${((i.uk / i.global - 1) * 100).toFixed(1)}%)`;
             box.appendChild(row);
         }
     }
