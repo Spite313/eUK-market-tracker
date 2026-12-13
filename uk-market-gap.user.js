@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         eUK Market Gap Alert
 // @namespace    lux-angelos
-// @version      1.3
+// @version      1.4
 // @description  Home page only: shows a box under Daily Challenge only when UK prices are well above the global best (Q5 food +10%, Q7 weapons +5%, Q1 houses +5%).
 // @match        https://www.erepublik.com/en
 // @match        https://www.erepublik.com/en/
@@ -81,8 +81,19 @@
 
     // The white box holding "Daily Challenge": walk up from the text to the box that sits directly in the left column.
     function findAnchor() {
-        const label = [...document.querySelectorAll('a, span, div, li')]
-            .find(e => e.children.length <= 3 && /^\s*daily challenge\s*$/i.test(e.textContent));
+        // 1) The left column (.sidebar): take its direct child holding "Daily Challenge".
+        const sidebar = document.querySelector('.sidebar');
+        if (sidebar) {
+            const kids = [...sidebar.children];
+            const card = kids.find(k => /daily\s*challenge/i.test(k.textContent)) || kids[0];
+            if (card) return card;
+        }
+        // 2) Otherwise find the "Daily Challenge" text itself and climb to its card.
+        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        let label = null;
+        while (walker.nextNode()) {
+            if (/daily\s*challenge/i.test(walker.currentNode.nodeValue)) { label = walker.currentNode.parentElement; break; }
+        }
         if (!label) return null;
         const card = label.closest('.sidebar_container');
         if (card) return card;
