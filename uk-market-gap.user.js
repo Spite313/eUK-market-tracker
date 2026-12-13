@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         eUK Market Gap Alert
 // @namespace    lux-angelos
-// @version      1.4
+// @version      1.5
 // @description  Home page only: shows a box under Daily Challenge only when UK prices are well above the global best (Q5 food +10%, Q7 weapons +5%, Q1 houses +5%).
 // @match        https://www.erepublik.com/en
 // @match        https://www.erepublik.com/en/
@@ -107,14 +107,29 @@
         return box;
     }
 
+    // Wait for the left column, like ePlus does (the game draws it after the page loads).
+    const waitForSidebar = (ms = 15000) => new Promise(resolve => {
+        const found = document.querySelector('.sidebar');
+        if (found) return resolve(found);
+        const obs = new MutationObserver(() => {
+            const el = document.querySelector('.sidebar');
+            if (el) { obs.disconnect(); resolve(el); }
+        });
+        obs.observe(document.documentElement, { childList: true, subtree: true });
+        setTimeout(() => { obs.disconnect(); resolve(document.querySelector('.sidebar')); }, ms);
+    });
+
     function makeBox() {
         let box = document.getElementById(BOX_ID);
-        if (box) return box;
-        box = document.createElement('div');
-        box.id = BOX_ID;
-        box.className = 'sidebar_container';
-        box.style.cssText = 'padding:10px 12px;margin:0 0 12px;background:#fff4e5;border-left:4px solid #e8590c;font:13px Arial,sans-serif;color:#333;text-align:left;box-sizing:border-box';
         const anchor = findAnchor();
+        // Already placed under the card: keep it.
+        if (box && anchor && anchor.nextElementSibling === box) return box;
+        if (!box) {
+            box = document.createElement('div');
+            box.id = BOX_ID;
+            box.className = 'sidebar_container';
+        }
+        box.style.cssText = 'padding:10px 12px;background:#fff4e5;border-left:4px solid #e8590c;font:13px Arial,sans-serif;color:#333;text-align:left;box-sizing:border-box';
         if (anchor) anchor.insertAdjacentElement('afterend', box);
         else {
             log('Daily Challenge box not found, using a floating box');
@@ -154,6 +169,7 @@
     }
 
     async function run() {
+        await waitForSidebar();
         if (TEST) render([], 'Script running, loading prices…');
         const data = await getPrices();
         render(gaps(data), TEST && !data ? 'Could not load prices: ' + (lastError || 'unknown error') : '');
