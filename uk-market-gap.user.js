@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         eUK Market Gap Alert
 // @namespace    lux-angelos
-// @version      1.6
+// @version      1.7
 // @description  Home page only: shows a box under Daily Challenge only when UK prices are well above the global best (Q5 food +10%, Q7 weapons +5%, Q1 houses +5%).
 // @match        https://www.erepublik.com/en
 // @match        https://www.erepublik.com/en/
@@ -106,39 +106,92 @@
             box.id = BOX_ID;
             box.className = 'sidebar_container';
         }
-        box.style.cssText = 'position:static;padding:10px 12px;background:#fff4e5;border-left:4px solid #e8590c;font:13px Arial,sans-serif;color:#333;text-align:left;box-sizing:border-box';
+        box.style.cssText = '';   // the game's own .sidebar_container class gives the white card, width and shadow
+        addStyle();
         if (card.nextElementSibling !== box) card.insertAdjacentElement('afterend', box);
         return box;
     }
+
+    // Styled to match the game's left card: same white card (via .sidebar_container), the page's own font,
+    // dark-grey bold headings like "Daily Challenge", bold figures with grey labels like "3,662 GOLD".
+    function addStyle() {
+        if (document.getElementById(BOX_ID + '-css')) return;
+        const st = document.createElement('style');
+        st.id = BOX_ID + '-css';
+        st.textContent = `
+#${BOX_ID} .ukg-inner { padding: 6px 18px 10px; text-align: left; }
+#${BOX_ID} .ukg-head { display: flex; align-items: center; gap: 10px; padding: 12px 0; border-bottom: 1px solid #e6e6e6;
+  font-weight: bold; font-size: 16px; color: #4a4a4a; }
+#${BOX_ID} .ukg-icon { width: 22px; height: 22px; flex: none; }
+#${BOX_ID} .ukg-row { display: block; padding: 9px 0; border-bottom: 1px solid #e6e6e6; text-decoration: none; color: #333; }
+#${BOX_ID} .ukg-row:last-of-type { border-bottom: 0; }
+#${BOX_ID} .ukg-row:hover .ukg-name { color: #3c8fb9; }
+#${BOX_ID} .ukg-top { display: flex; justify-content: space-between; align-items: baseline; }
+#${BOX_ID} .ukg-name { font-weight: bold; font-size: 14px; color: #333; }
+#${BOX_ID} .ukg-pct { font-weight: bold; font-size: 14px; color: #d0021b; }
+#${BOX_ID} .ukg-pct.ok { color: #6ca000; }
+#${BOX_ID} .ukg-sub { font-size: 12px; color: #999; margin-top: 2px; }
+#${BOX_ID} .ukg-sub b { color: #333; font-size: 13px; }
+#${BOX_ID} .ukg-note { font-size: 11px; color: #999; padding-top: 6px; word-break: break-all; }`;
+        document.head.appendChild(st);
+    }
+
+    const ICON = '<svg class="ukg-icon" viewBox="0 0 24 24" fill="none" stroke="#9b9b9b" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'
+        + '<path d="M3 20h18"/><path d="M5 20V10"/><path d="M10 20V6"/><path d="M15 20v-7"/><path d="M20 20V4"/></svg>';
+
+    const fmt = n => n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
     function render(list, note) {
         let box = document.getElementById(BOX_ID);
         if (!list.length && !note) { if (box) box.remove(); return; }
         box = placeBox();
         if (!box) return;
-        box.textContent = '';
 
-        const title = document.createElement('div');
-        title.textContent = TEST ? `🧪 TEST v${GM_info.script.version} – UK vs global` : '⚠ UK market above global';
-        title.style.cssText = 'font-weight:bold;color:#c2410c;margin-bottom:6px';
-        box.appendChild(title);
+        const inner = document.createElement('div');
+        inner.className = 'ukg-inner';
+        const head = document.createElement('div');
+        head.className = 'ukg-head';
+        head.innerHTML = ICON;
+        head.append(TEST ? `UK market · test v${GM_info.script.version}` : 'UK market gap');
+        inner.appendChild(head);
 
         for (const i of list) {
             const row = document.createElement('a');
+            row.className = 'ukg-row';
             row.href = `https://erepublik.tools/en/marketplace/items/${UK}/${i.path}/offers`;
             row.target = '_blank';
-            row.style.cssText = 'display:block;color:#333;text-decoration:none;margin:3px 0';
-            row.textContent = i.uk === null
-                ? `${i.name}: none on sale in UK (global ${i.global.toFixed(2)})`
-                : `${i.name}: ${i.uk.toFixed(2)} vs ${i.global.toFixed(2)} (${i.uk >= i.global ? '+' : ''}${((i.uk / i.global - 1) * 100).toFixed(1)}%)`;
-            box.appendChild(row);
+
+            const top = document.createElement('div');
+            top.className = 'ukg-top';
+            const name = document.createElement('span');
+            name.className = 'ukg-name';
+            name.textContent = i.name;
+            const pct = document.createElement('span');
+            pct.className = 'ukg-pct';
+            const sub = document.createElement('div');
+            sub.className = 'ukg-sub';
+
+            if (i.uk === null) {
+                pct.textContent = 'none in UK';
+                sub.append('global ', Object.assign(document.createElement('b'), { textContent: fmt(i.global) }));
+            } else {
+                const diff = (i.uk / i.global - 1) * 100;
+                pct.textContent = (diff >= 0 ? '+' : '') + diff.toFixed(1) + '%';
+                if (diff <= 0) pct.classList.add('ok');
+                sub.append(Object.assign(document.createElement('b'), { textContent: fmt(i.uk) }), ' UK  ·  ',
+                    Object.assign(document.createElement('b'), { textContent: fmt(i.global) }), ' global');
+            }
+            top.append(name, pct);
+            row.append(top, sub);
+            inner.appendChild(row);
         }
         if (note) {
             const n = document.createElement('div');
+            n.className = 'ukg-note';
             n.textContent = note;
-            n.style.cssText = 'font-size:11px;color:#7c2d12;margin-top:6px;word-break:break-all';
-            box.appendChild(n);
+            inner.appendChild(n);
         }
+        box.replaceChildren(inner);
     }
 
     async function run() {
