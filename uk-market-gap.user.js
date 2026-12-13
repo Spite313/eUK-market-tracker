@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         eUK Market Gap Alert
 // @namespace    lux-angelos
-// @version      1.5
+// @version      1.6
 // @description  Home page only: shows a box under Daily Challenge only when UK prices are well above the global best (Q5 food +10%, Q7 weapons +5%, Q1 houses +5%).
 // @match        https://www.erepublik.com/en
 // @match        https://www.erepublik.com/en/
@@ -79,74 +79,47 @@
     const gaps = data => (data ? data.items : []).filter(i =>
         i.global && (TEST || i.uk === null || i.uk > i.global * (1 + i.limit)));
 
-    // The white box holding "Daily Challenge": walk up from the text to the box that sits directly in the left column.
-    function findAnchor() {
-        // 1) The left column (.sidebar): take its direct child holding "Daily Challenge".
-        const sidebar = document.querySelector('.sidebar');
-        if (sidebar) {
-            const kids = [...sidebar.children];
-            const card = kids.find(k => /daily\s*challenge/i.test(k.textContent)) || kids[0];
-            if (card) return card;
-        }
-        // 2) Otherwise find the "Daily Challenge" text itself and climb to its card.
-        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-        let label = null;
-        while (walker.nextNode()) {
-            if (/daily\s*challenge/i.test(walker.currentNode.nodeValue)) { label = walker.currentNode.parentElement; break; }
-        }
-        if (!label) return null;
-        const card = label.closest('.sidebar_container');
-        if (card) return card;
-        let box = label;
-        while (box.parentElement && box.parentElement !== document.body) {
-            const parent = box.parentElement;
-            // stop at the whole card (avatar + gold + Daily Challenge), whose parent is the column
-            if (parent.children.length > 1 && box.offsetHeight > 220) break;
-            box = parent;
-        }
-        return box;
+    // The left column is #large_sidebar .sidebar; its first .sidebar_container is the card with Daily Challenge.
+    // ePlus adds its xp bar to the same column, so the box goes between the two.
+    function findCard() {
+        const sidebar = document.querySelector('#large_sidebar .sidebar') || document.querySelector('.sidebar');
+        if (!sidebar) return null;
+        const cards = [...sidebar.children].filter(k => k.classList.contains('sidebar_container') && k.id !== BOX_ID);
+        return cards.find(k => /daily\s*challenge/i.test(k.textContent)) || cards[0] || null;
     }
 
-    // Wait for the left column, like ePlus does (the game draws it after the page loads).
-    const waitForSidebar = (ms = 15000) => new Promise(resolve => {
-        const found = document.querySelector('.sidebar');
-        if (found) return resolve(found);
-        const obs = new MutationObserver(() => {
-            const el = document.querySelector('.sidebar');
-            if (el) { obs.disconnect(); resolve(el); }
-        });
+    // Wait for the card, like ePlus does (the game draws the column after the page loads).
+    const waitForCard = (ms = 15000) => new Promise(resolve => {
+        if (findCard()) return resolve(true);
+        const obs = new MutationObserver(() => { if (findCard()) { obs.disconnect(); resolve(true); } });
         obs.observe(document.documentElement, { childList: true, subtree: true });
-        setTimeout(() => { obs.disconnect(); resolve(document.querySelector('.sidebar')); }, ms);
+        setTimeout(() => { obs.disconnect(); resolve(!!findCard()); }, ms);
     });
 
-    function makeBox() {
+    // Returns the box placed directly under the card, or null if the card can't be found (then nothing shows).
+    function placeBox() {
+        const card = findCard();
         let box = document.getElementById(BOX_ID);
-        const anchor = findAnchor();
-        // Already placed under the card: keep it.
-        if (box && anchor && anchor.nextElementSibling === box) return box;
+        if (!card) { log('Daily Challenge card not found'); if (box) box.remove(); return null; }
         if (!box) {
             box = document.createElement('div');
             box.id = BOX_ID;
             box.className = 'sidebar_container';
         }
-        box.style.cssText = 'padding:10px 12px;background:#fff4e5;border-left:4px solid #e8590c;font:13px Arial,sans-serif;color:#333;text-align:left;box-sizing:border-box';
-        if (anchor) anchor.insertAdjacentElement('afterend', box);
-        else {
-            log('Daily Challenge box not found, using a floating box');
-            box.style.cssText += ';position:fixed;top:120px;left:10px;width:230px;z-index:99999';
-            document.body.appendChild(box);
-        }
+        box.style.cssText = 'position:static;padding:10px 12px;background:#fff4e5;border-left:4px solid #e8590c;font:13px Arial,sans-serif;color:#333;text-align:left;box-sizing:border-box';
+        if (card.nextElementSibling !== box) card.insertAdjacentElement('afterend', box);
         return box;
     }
 
     function render(list, note) {
         let box = document.getElementById(BOX_ID);
         if (!list.length && !note) { if (box) box.remove(); return; }
-        box = makeBox();
+        box = placeBox();
+        if (!box) return;
         box.textContent = '';
 
         const title = document.createElement('div');
-        title.textContent = TEST ? '🧪 TEST – UK vs global prices' : '⚠ UK market above global';
+        title.textContent = TEST ? `🧪 TEST v${GM_info.script.version} – UK vs global` : '⚠ UK market above global';
         title.style.cssText = 'font-weight:bold;color:#c2410c;margin-bottom:6px';
         box.appendChild(title);
 
@@ -169,7 +142,7 @@
     }
 
     async function run() {
-        await waitForSidebar();
+        await waitForCard();
         if (TEST) render([], 'Script running, loading prices…');
         const data = await getPrices();
         render(gaps(data), TEST && !data ? 'Could not load prices: ' + (lastError || 'unknown error') : '');
