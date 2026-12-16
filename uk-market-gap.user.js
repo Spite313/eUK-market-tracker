@@ -55,22 +55,35 @@
         return prices.length ? Math.min(...prices) : null;
     };
 
-    async function fetchPrices() {
+    async function fetchPrices(prev) {
         const out = [];
         for (const it of ITEMS) {
             const path = `${it.industry}/${it.quality}`;
             const [glob, uk] = await Promise.all([getJson(API + '0/' + path), getJson(API + UK + '/' + path)]);
-            if (!glob || !uk) return null;          // network/API problem: keep the old data
-            out.push({ name: it.name, path, limit: it.limit, global: cheapest(glob), uk: cheapest(uk) });
+            // A reply only counts if the API says "ok" and actually sends an offers list.
+            // Anything else (error reply, site mid-refresh) is treated as a failed fetch, not as "none for sale".
+            const valid = d => d && d.status === 'ok' && Array.isArray(d.offers);
+            if (!valid(glob) || !valid(uk)) {
+                lastError = lastError || `incomplete reply for ${path}`;
+                return null;                        // keep the old data
+            }
+            let ukPrice = cheapest(uk);
+            // An empty UK list is only believed if the previous check was empty too (rules out a one-off blank reply).
+            const before = prev && prev.items.find(x => x.path === path);
+            if (ukPrice === null && before && before.uk !== null && !before.emptyOnce) {
+                out.push({ name: it.name, path, limit: it.limit, global: cheapest(glob), uk: before.uk, emptyOnce: true });
+                continue;
+            }
+            out.push({ name: it.name, path, limit: it.limit, global: cheapest(glob), uk: ukPrice });
         }
         return { time: Date.now(), items: out };
     }
 
     async function getPrices() {
-        const cached = GM_getValue('prices', null);
+        const cached = GM_getValue('prices2', null);
         if (!TEST && cached && Date.now() - cached.time < REFRESH_MS) return cached;
-        const fresh = await fetchPrices();
-        if (fresh) { GM_setValue('prices', fresh); return fresh; }
+        const fresh = await fetchPrices(cached);
+        if (fresh) { GM_setValue('prices2', fresh); return fresh; }
         log('fetch failed:', lastError);
         return cached;
     }
