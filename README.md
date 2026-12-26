@@ -30,7 +30,7 @@ To check that it works, open `https://www.erepublik.com/en?gaptest`, which shows
 
 On the marketplace, a box above the offers lists the 3 cheapest offers in the world for the product and quality you are viewing, with country, amount and price. Click a row to open that offer.
 
-Prices come from service.erepublik.tools, which can be a few minutes behind the game. Its global list leaves out the UK and Paraguay, so the script fetches those two separately and merges them in.
+Prices come from service.erepublik.tools, which can be a few minutes behind the game. Its global list leaves out countries with no regions, because only their own citizens can buy there. The script adds offers from your own citizenship country, so you see everything you can buy and nothing you can't.
 
 ## Install or update
 

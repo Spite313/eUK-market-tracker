@@ -14,9 +14,6 @@
     'use strict';
 
     const API = 'https://service.erepublik.tools/api/v1/market/item/';
-    // 0 = the global list. It leaves out countries the site marks as "wiped" (29 UK, 75 Paraguay),
-    // so those are fetched separately and merged in.
-    const MARKETS = [0, 29, 75];
     const RAW = [7, 12, 17, 24];          // raw materials only come in one quality
     const SHOW = 3;
     const CACHE_MS = 2 * 60 * 1000;       // the site itself updates every 2 minutes
@@ -32,6 +29,14 @@
         if (!industry) return null;
         const q = quality || (RAW.includes(industry) ? 1 : 0);
         return q ? `${industry}/${q}` : null;
+    }
+
+    // 0 = the global list. It leaves out countries with no regions, because only their own citizens can buy there.
+    // So the viewer's own country is added: offers already in the global list are merged by id.
+    function markets() {
+        let own = 0;
+        try { own = Number(page.erepublik.citizen.citizenshipCountryId) || 0; } catch (e) { /* global list only */ }
+        return own ? [0, own] : [0];
     }
 
     // Resolves to the offers list, or null if the request failed.
@@ -50,7 +55,7 @@
     });
 
     async function fetchTop(key) {
-        const lists = await Promise.all(MARKETS.map(m => getOffers(m, key)));
+        const lists = await Promise.all(markets().map(m => getOffers(m, key)));
         if (!lists[0]) return null;       // no global list, nothing worth showing
         const byId = new Map(lists.flatMap(l => l || []).filter(o => o.gross > 0).map(o => [o.id, o]));
         return {
@@ -146,7 +151,7 @@
         if (shownKey !== key || !box.isConnected) return;    // moved on to another product meanwhile
         render(box, top,
             !top ? 'Could not load prices from erepublik.tools.'
-                : top.partial ? 'UK or Paraguay prices did not load, so this may be incomplete.'
+                : top.partial ? 'Prices from your own country did not load, so this may be incomplete.'
                     : !top.offers.length ? 'None for sale anywhere.' : '');
     }
 
