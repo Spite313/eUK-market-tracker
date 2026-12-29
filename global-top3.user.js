@@ -123,19 +123,23 @@
         });
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         const d = await r.json();
-        if (!d || d.error) throw new Error(d && typeof d.message === 'string' && d.message || 'refused by the game');
+        if (!d || d.error) throw Object.assign(new Error(d && typeof d.message === 'string' && d.message || 'refused by the game'), { refused: true });
         return d;
     }
 
-    // Cheapest region of a country from where you are now; the nearer one if costs are equal.
+    // Cheapest region to fly to in a country; the nearer one if costs are equal.
+    // The game's list also holds the country's own regions that others occupy. You can't buy there,
+    // so only regions whose current owner (countryId) is that country count.
     async function cheapestRegion(countryId) {
-        const d = await gamePost('travelData', {
-            check: 'getCountryRegions', countryId, holdingId: 0, regionId: citizen().regionLocationId || 0,
-        });
+        const d = await gamePost('travelData', { check: 'getCountryRegions', countryId, holdingId: 0, regionId: 0 });
+        const held = Object.values(d.regions || {}).filter(x => x && x.id && Number(x.countryId) === Number(countryId));
+        if (!held.length) throw new Error(`${countryName(countryId)} holds no region you can fly to`);
+        const priced = held.filter(x => x.cost !== null && x.cost !== '' && Number.isFinite(Number(x.cost)));
+        if (!priced.length) throw new Error('the game gave no travel price');
         const km = x => Number.isFinite(Number(x.distanceInKm)) ? Number(x.distanceInKm) : Infinity;
-        return Object.values(d.regions || {})
-            .filter(x => x && x.id && x.cost !== null && x.cost !== '' && Number.isFinite(Number(x.cost)))
-            .sort((a, b) => a.cost - b.cost || km(a) - km(b))[0] || null;
+        const best = priced.sort((a, b) => a.cost - b.cost || km(a) - km(b))[0];
+        if (best.canMove === false) throw new Error(`you can't afford it (${best.name}, ${fmt(Number(best.cost))} cc)`);
+        return best;
     }
 
     // First press looks up the region and price, second press flies and opens the offer.
@@ -154,7 +158,6 @@
                 b.textContent = 'Checking…';
                 try {
                     const found = await cheapestRegion(offer.country_id);
-                    if (!found) throw new Error('no region to fly to');
                     region = found;
                     const km = Number(found.distanceInKm);
                     b.textContent = `Fly to ${found.name}${km ? `, ${fmt(Math.round(km))} km` : ''}, ${fmt(Number(found.cost))} cc?`;
@@ -170,7 +173,11 @@
                     check: 'moveAction', travelMethod: 'currencyOnly', inRegionId: region.id, toCountryId: offer.country_id,
                 });
                 location.href = offerUrl(offer);
-            } catch (e) { fail(e); }
+            } catch (e) {
+                // no clear answer: the move may have gone through, so don't invite a second one
+                if (e.refused) fail(e);
+                else b.textContent = 'No clear answer. Reload to see where you are';
+            }
         });
         return b;
     }

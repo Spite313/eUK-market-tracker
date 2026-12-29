@@ -32,7 +32,7 @@ On the marketplace, a box above the offers lists the 3 cheapest offers in the wo
 
 **Food:** a second list above it shows the 3 cheapest offers per energy across all qualities (Q1 restores 2 energy, Q2 4, Q3 6, Q4 8, Q5 10, Q6 12, Q7 20).
 
-**✈ Fly:** the first press finds the cheapest region in that country (the nearer one if costs are equal) and shows its distance and cost. The second press flies there and opens the offer. It pays with currency, never moving tickets, and nothing moves without both presses. There is no button if you are already in that country, or for your own country if it has no regions.
+**✈ Fly:** the first press finds the cheapest region that country currently holds (the nearer one if costs are equal; regions occupied by others are skipped) and shows its distance and cost. The second press flies there and opens the offer. It pays with currency, never moving tickets, and nothing moves without both presses. There is no button if you are already in that country, or for your own country if it has no regions.
 
 Prices come from service.erepublik.tools, which can be a few minutes behind the game. Its global list leaves out countries with no regions, because only their own citizens can buy there. The script adds offers from your own citizenship country, so you see everything you can buy and nothing you can't.
 
