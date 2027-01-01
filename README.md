@@ -1,9 +1,10 @@
-# eUK market scripts
+# eRepublik scripts
 
-Two separate userscripts for eRepublik. Install either or both.
+Separate userscripts for eRepublik. Install any of them.
 
 - **eUK Market Gap Alert** (`uk-market-gap.user.js`): warns on the home page when UK prices are too high.
 - **Global Top 3 Prices** (`global-top3.user.js`): shows the 3 cheapest offers in the world on every marketplace page.
+- **Power Spin Log** (`erep-power-spin-log.user.js`): logs your Power Spin prizes and works out the odds.
 
 # eUK Market Gap Alert
 
@@ -43,3 +44,17 @@ Prices come from service.erepublik.tools, which can be a few minutes behind the 
 3. Press **Install** (or **Update**).
 4. Open [UK food raw materials](https://www.erepublik.com/en/economy/marketplace#29/7/1). The box appears above the offers.
 5. Open [Q5 food](https://www.erepublik.com/en/economy/marketplace#29/1/5). The per-energy list appears at the top.
+
+# Power Spin Log
+
+Logs every Power Spin you make and shows how often each prize comes up, the jackpots per day, and whether there is any pattern. It never spins for you and asks the game for nothing: it reads the results as you spin.
+
+**Sharing:** the first time you open the wheel it asks whether to share your spins. If you press Yes, each spin is sent to a shared Google Sheet with your player id, the prize, cost and time. Your CC balance is never sent. You can then see everyone's results, without player ids. You can stop at any time in the panel.
+
+## Install or update
+
+1. Install the [Tampermonkey](https://www.tampermonkey.net/) browser extension.
+2. Open [erep-power-spin-log.user.js](https://raw.githubusercontent.com/Spite313/eUK-market-tracker/main/erep-power-spin-log.user.js). Tampermonkey shows an install page.
+3. Press **Install** (or **Update**).
+4. Open the [eRepublik home page](https://www.erepublik.com/en). A "Spin log" button appears at the bottom left.
+5. When the wheel is running, open it and press **Yes, share**. Then spin as normal.
