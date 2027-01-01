@@ -56,5 +56,6 @@ Logs every Power Spin you make and shows how often each prize comes up, the jack
 1. Install the [Tampermonkey](https://www.tampermonkey.net/) browser extension.
 2. Open [erep-power-spin-log.user.js](https://raw.githubusercontent.com/Spite313/eUK-market-tracker/main/erep-power-spin-log.user.js). Tampermonkey shows an install page.
 3. Press **Install** (or **Update**).
-4. Open the [eRepublik home page](https://www.erepublik.com/en). A "Spin log" button appears at the bottom left.
-5. When the wheel is running, open it and press **Yes, share**. Then spin as normal.
+4. On the last two days of the month (game time), a "Spin log" button appears at the bottom left of the [home page](https://www.erepublik.com/en). Open the wheel and press **Yes, share**. Then spin as normal.
+
+The rest of the month the script stays out of sight. To see the log then, open any eRepublik page, press the Tampermonkey icon and choose **Open the spin log**.

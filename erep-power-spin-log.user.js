@@ -9,6 +9,7 @@
 // @noframes
 // @grant        GM_xmlhttpRequest
 // @grant        unsafeWindow
+// @grant        GM_registerMenuCommand
 // @connect      script.google.com
 // @connect      script.googleusercontent.com
 // @run-at       document-start
@@ -423,10 +424,13 @@
         panel.append(act("Close", () => { panel.remove(); panel = null; message = ""; }));
     }
     function openPanel() { if (!button) draw(); if (!button) return; load(); panel = el("div"); panel.id = "psl"; document.body.append(panel); fillPanel(); }
-    // The button is on the home page, and on any page once the wheel has been opened there.
+    // The wheel runs on the last two days of the month, in game time (the day starts at 08:00 UK).
+    const wheelDays = () => { const p = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()).split("-"); return +p[2] >= new Date(Date.UTC(+p[0], +p[1], 0)).getUTCDate() - 1; };
+    // On those days the button is on the home page. On any day it appears on a page once the wheel has been opened there (special
+    // events). At other times the log opens from Tampermonkey's own menu.
     function draw() {
         if (!document.body) return;
-        if (!active && !/^\/[a-z]{2}(-[a-z]{2})?\/?$/i.test(location.pathname)) return;
+        if (!active && !(wheelDays() && /^\/[a-z]{2}(-[a-z]{2})?\/?$/i.test(location.pathname))) return;
         if (!button) {
             const s = el("style"); s.textContent = CSS; document.head.append(s);
             button = act("", () => { if (panel) { panel.remove(); panel = null; message = ""; } else openPanel(); });
@@ -435,6 +439,7 @@
         button.textContent = (warning ? "⚠ " : "") + "Spin log: " + store.rows.length;
         if (panel) fillPanel();
     }
+    if (typeof GM_registerMenuCommand === "function") GM_registerMenuCommand("Open the spin log", () => { active = true; if (!panel) openPanel(); });
     load();
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", draw); else draw();
     if (unsent().length) share(5000);
