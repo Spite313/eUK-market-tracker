@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         eRepublik Global Top 3 Prices
 // @namespace    lux-angelos
-// @version      1.1
+// @version      1.1.1
 // @description  Marketplace: shows the 3 cheapest offers in the world for the product you are looking at, the 3 cheapest foods per energy, and a button to fly there.
 // @match        https://www.erepublik.com/*/economy/marketplace*
 // @grant        GM_xmlhttpRequest

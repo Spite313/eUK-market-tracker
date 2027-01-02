@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         eUK Market Gap Alert
 // @namespace    lux-angelos
-// @version      1.8
+// @version      1.8.1
 // @description  Home page only: shows a box under Daily Challenge only when UK prices are well above the global best (Q5 food +10%, Q7 weapons +5%, Q1 houses +5%).
 // @match        https://www.erepublik.com/en
 // @match        https://www.erepublik.com/en/
