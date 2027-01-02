@@ -16,7 +16,7 @@ Userscript for eRepublik. It shows a box under Daily Challenge on the home page 
 | Q7 weapons | 5% |
 | Q1 houses | 5% |
 
-Prices come from service.erepublik.tools and are refreshed at most every 10 minutes.
+Prices come from service.erepublik.tools and are refreshed at most every 10 minutes, and only while the page is in view. If you also use Global Top 3 Prices, the two scripts share the prices they load.
 
 ## Install or update
 

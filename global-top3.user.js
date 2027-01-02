@@ -41,6 +41,29 @@
     const ownCountry = () => Number(citizen().citizenshipCountryId) || 0;
     const markets = () => ownCountry() ? [0, ownCountry()] : [0];
 
+    // Recent replies, shared by uk-market-gap and global-top3 through the browser's storage for erepublik.com, so neither
+    // asks for a price the other just got: { "market/industry/quality": { time, offers, best } }. Keep this block the same in both.
+    const SHARED_KEY = 'lux-market-replies', SHARED_MS = 10 * 60 * 1000;
+    function sharedAll() {
+        try {
+            const all = JSON.parse(localStorage.getItem(SHARED_KEY)) || {}, now = Date.now();
+            return Object.fromEntries(Object.entries(all).filter(([, r]) =>
+                r && r.time <= now && now - r.time < SHARED_MS && Array.isArray(r.offers) && r.offers.length));
+        } catch (e) { return {}; }
+    }
+    function sharedGet(path, maxAge) {
+        const r = sharedAll()[path];
+        return r && Date.now() - r.time < maxAge ? r : null;
+    }
+    // Empty lists are not shared: one can be a blank reply while the site refreshes.
+    function sharedPut(path, offers, best) {
+        if (!offers.length) return;
+        try {
+            const slim = offers.map(({ id, country_id, amount, gross }) => ({ id, country_id, amount, gross }));
+            localStorage.setItem(SHARED_KEY, JSON.stringify({ ...sharedAll(), [path]: { time: Date.now(), offers: slim, best: best || null } }));
+        } catch (e) { /* storage full or blocked: nothing shared */ }
+    }
+
     // Resolves to the reply's { offers, best }, or null if the request failed.
     // For food, "best" holds the cheapest price of every quality: { 1: {gross}, ... 7: {gross} }.
     const request = path => new Promise(resolve => {
@@ -49,8 +72,10 @@
             onload: r => {
                 try {
                     const d = JSON.parse(r.responseText);
-                    resolve(d.status === 'ok' && Array.isArray(d.offers)
-                        ? { offers: d.offers, best: d.info && d.info.misc || null } : null);
+                    if (d.status !== 'ok' || !Array.isArray(d.offers)) return resolve(null);
+                    const best = d.info && d.info.misc || null;
+                    sharedPut(path, d.offers, best);
+                    resolve({ offers: d.offers, best });
                 } catch (e) { resolve(null); }
             },
             onerror: () => resolve(null),
@@ -62,8 +87,9 @@
         const path = `${market}/${industry}/${quality}`;
         const hit = cache.get(path);
         if (hit && Date.now() - hit.time < CACHE_MS) return hit.promise;
-        const promise = request(path);
-        cache.set(path, { time: Date.now(), promise });
+        const shared = sharedGet(path, CACHE_MS);
+        const promise = shared ? Promise.resolve(shared) : request(path);
+        cache.set(path, { time: shared ? shared.time : Date.now(), promise });
         promise.then(d => { if (!d) cache.delete(path); });   // retry next time
         return promise;
     }

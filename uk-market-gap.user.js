@@ -49,6 +49,38 @@
         } catch (e) { lastError = 'GM_xmlhttpRequest error: ' + e.message; resolve(null); }
     });
 
+    // Recent replies, shared by uk-market-gap and global-top3 through the browser's storage for erepublik.com, so neither
+    // asks for a price the other just got: { "market/industry/quality": { time, offers, best } }. Keep this block the same in both.
+    const SHARED_KEY = 'lux-market-replies', SHARED_MS = 10 * 60 * 1000;
+    function sharedAll() {
+        try {
+            const all = JSON.parse(localStorage.getItem(SHARED_KEY)) || {}, now = Date.now();
+            return Object.fromEntries(Object.entries(all).filter(([, r]) =>
+                r && r.time <= now && now - r.time < SHARED_MS && Array.isArray(r.offers) && r.offers.length));
+        } catch (e) { return {}; }
+    }
+    function sharedGet(path, maxAge) {
+        const r = sharedAll()[path];
+        return r && Date.now() - r.time < maxAge ? r : null;
+    }
+    // Empty lists are not shared: one can be a blank reply while the site refreshes.
+    function sharedPut(path, offers, best) {
+        if (!offers.length) return;
+        try {
+            const slim = offers.map(({ id, country_id, amount, gross }) => ({ id, country_id, amount, gross }));
+            localStorage.setItem(SHARED_KEY, JSON.stringify({ ...sharedAll(), [path]: { time: Date.now(), offers: slim, best: best || null } }));
+        } catch (e) { /* storage full or blocked: nothing shared */ }
+    }
+
+    // One market's reply: a recent shared one, otherwise from the site.
+    async function getMarket(path) {
+        const hit = !TEST && sharedGet(path, REFRESH_MS);
+        if (hit) return { status: 'ok', offers: hit.offers, time: hit.time };
+        const d = await getJson(API + path);
+        if (d && d.status === 'ok' && Array.isArray(d.offers)) sharedPut(path, d.offers, d.info && d.info.misc);
+        return d;
+    }
+
     // Cheapest gross price in a market, or null if nothing is on sale.
     const cheapest = data => {
         const prices = (data && data.offers || []).map(o => o.gross).filter(p => p > 0);
@@ -57,9 +89,10 @@
 
     async function fetchPrices(prev) {
         const out = [];
+        let time = Date.now();              // age of the oldest reply used
         for (const it of ITEMS) {
             const path = `${it.industry}/${it.quality}`;
-            const [glob, uk] = await Promise.all([getJson(API + '0/' + path), getJson(API + UK + '/' + path)]);
+            const [glob, uk] = await Promise.all([getMarket('0/' + path), getMarket(UK + '/' + path)]);
             // A reply only counts if the API says "ok" and actually sends an offers list.
             // Anything else (error reply, site mid-refresh) is treated as a failed fetch, not as "none for sale".
             const valid = d => d && d.status === 'ok' && Array.isArray(d.offers);
@@ -67,6 +100,7 @@
                 lastError = lastError || `incomplete reply for ${path}`;
                 return null;                        // keep the old data
             }
+            time = Math.min(time, glob.time || time, uk.time || time);
             let ukPrice = cheapest(uk);
             // An empty UK list is only believed if the previous check was empty too (rules out a one-off blank reply).
             const before = prev && prev.items.find(x => x.path === path);
@@ -76,7 +110,7 @@
             }
             out.push({ name: it.name, path, limit: it.limit, global: cheapest(glob), uk: ukPrice });
         }
-        return { time: Date.now(), items: out };
+        return { time, items: out };
     }
 
     async function getPrices() {
@@ -208,14 +242,21 @@
         box.replaceChildren(inner);
     }
 
+    // Does nothing in a tab that is out of sight; it catches up as soon as the tab is shown.
+    let running = false;
     async function run() {
-        await waitForCard();
-        if (TEST) render([], 'Script running, loading prices…');
-        const data = await getPrices();
-        render(gaps(data), TEST && !data ? 'Could not load prices: ' + (lastError || 'unknown error') : '');
+        if (running || document.hidden) return;
+        running = true;
+        try {
+            await waitForCard();
+            if (TEST) render([], 'Script running, loading prices…');
+            const data = await getPrices();
+            render(gaps(data), TEST && !data ? 'Could not load prices: ' + (lastError || 'unknown error') : '');
+        } finally { running = false; }
     }
 
     log('loaded', TEST ? '(test mode)' : '');
     run();
     setInterval(run, REFRESH_MS);
+    document.addEventListener('visibilitychange', run);
 })();
